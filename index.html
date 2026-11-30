@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tenggat - Folder Tugas Bertenggat</title>
+<meta name="description" content="Daftar tugas berbentuk folder waktu yang otomatis membersihkan diri saat tenggatnya lewat.">
+<meta name="theme-color" content="#070b1f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=Karla:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-top: #070b1f;
+  --bg-mid: #0e1f46;
+  --bg-low: #1a4a73;
+  --panel: rgba(26, 48, 98, 0.55);
+  --panel-hover: rgba(36, 62, 120, 0.7);
+  --card-a: #213f7c;
+  --card-b: #174263;
+  --text: #e9effd;
+  --text-soft: #93a6cf;
+  --line: rgba(160, 190, 250, 0.2);
+  --line-strong: rgba(160, 190, 250, 0.38);
+  --star-hi: #f6dc8e;
+  --star-mid: #f0a95a;
+  --star-low: #ee7b6a;
+  --star-off: rgba(147, 166, 207, 0.3);
+  --radius: 16px;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Karla", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "Courier New", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--bg-top); }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100vh;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-low) 100%);
+}
+
+.sky {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+header, main, .scene-wrap { position: relative; z-index: 1; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+button, input { font-family: inherit; font-size: 15px; color: var(--text); }
+
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--star-hi);
+  outline-offset: 2px;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: rgba(7, 11, 31, 0.78);
+  border-bottom: 0.5px solid var(--line);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brand { display: flex; align-items: center; gap: 9px; }
+.brand .mark { font-family: var(--font-display); font-weight: 600; font-size: 21px; letter-spacing: 0.01em; }
+.brand .tagline { font-size: 12px; color: var(--text-soft); display: none; }
+
+.header-actions { display: flex; align-items: center; gap: 8px; }
+
+.btn {
+  background: var(--panel);
+  border: 0.5px solid var(--line-strong);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn:hover { background: var(--panel-hover); }
+
+.btn-install {
+  background: var(--star-hi);
+  border-color: var(--star-hi);
+  color: #1a2550;
+  font-weight: 700;
+  display: none;
+}
+.btn-install.visible { display: inline-flex; }
+
+.icon-btn {
+  width: 36px; height: 36px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--panel);
+  border: 0.5px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--text);
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+}
+.icon-btn:hover { background: var(--panel-hover); }
+
+.badge {
+  position: absolute;
+  top: -5px; right: -5px;
+  background: var(--star-low);
+  color: #2a0f12;
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 16px; height: 16px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 4px;
+}
+
+main { max-width: 620px; width: 100%; margin: 0 auto; padding: 18px 18px 8px; flex: 1; }
+
+.crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-bottom: 18px; font-size: 13px; }
+.crumbs button { background: none; border: none; cursor: pointer; color: var(--text-soft); padding: 4px 6px; border-radius: 6px; }
+.crumbs button:hover { color: var(--text); }
+.crumbs .current { color: var(--star-hi); font-weight: 700; padding: 4px 6px; }
+.crumbs .sep { color: var(--text-soft); opacity: 0.5; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+
+.bucket-card {
+  background: var(--panel);
+  border: 0.5px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  cursor: pointer;
+  text-align: left;
+}
+.bucket-card:hover { border-color: var(--line-strong); background: var(--panel-hover); }
+.bucket-card .label { font-family: var(--font-display); font-size: 16px; font-weight: 600; }
+.bucket-card .count { font-size: 12px; color: var(--text-soft); margin-top: 8px; }
+
+.folder-card {
+  position: relative;
+  background: linear-gradient(160deg, var(--card-a), var(--card-b));
+  border: 0.5px solid var(--line-strong);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 15px 16px 0;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+.folder-card .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.folder-card .name { font-family: var(--font-display); font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-card .progress-count { font-size: 12px; color: var(--text-soft); margin-top: 5px; }
+
+.move-select {
+  font-size: 11px;
+  background: rgba(7, 11, 31, 0.6);
+  border: 0.5px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--text);
+  height: 26px;
+  padding: 0 4px;
+}
+
+.stub {
+  margin: 13px -16px 0;
+  padding: 10px 16px 12px;
+  border-top: 0.5px solid var(--line);
+  background: rgba(7, 11, 31, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stub .countdown { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.02em; color: var(--text); }
+.stars { display: inline-flex; gap: 3px; flex: 1; justify-content: center; }
+.stars svg { display: block; }
+
+.mini-btn {
+  width: 26px; height: 26px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(7, 11, 31, 0.5);
+  border: 0.5px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.section-form { display: flex; gap: 8px; margin-bottom: 18px; }
+.section-form input[type="text"] {
+  flex: 1;
+  background: rgba(7, 11, 31, 0.5);
+  border: 0.5px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 10px 12px;
+  height: 40px;
+}
+.section-form input[type="text"]::placeholder { color: var(--text-soft); }
+
+.empty { text-align: center; padding: 2.5rem 1rem; color: var(--text-soft); font-size: 14px; }
+.empty .lead { font-family: var(--font-display); font-size: 17px; color: var(--text); margin-bottom: 6px; }
+
+.task-list { display: flex; flex-direction: column; }
+.task-row { display: flex; align-items: center; gap: 10px; padding: 11px 2px; border-bottom: 0.5px solid var(--line); }
+.task-row input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--star-hi); flex-shrink: 0; }
+.task-row .text { flex: 1; font-size: 15px; }
+.task-row .text.done { text-decoration: line-through; color: var(--text-soft); }
+
+.trash-card { background: rgba(7, 11, 31, 0.45); border: 0.5px dashed var(--line-strong); border-radius: var(--radius); padding: 15px 16px; }
+.trash-card .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.trash-card .name { font-family: var(--font-display); font-weight: 600; font-size: 15px; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-card .meta { font-size: 12px; color: var(--text-soft); margin-top: 6px; }
+.trash-actions { display: flex; gap: 6px; }
+
+.footer-note { text-align: center; font-size: 12px; color: var(--text-soft); margin: 2rem 0 0; }
+
+.scene-wrap { width: 100%; max-width: 620px; margin: 0 auto; line-height: 0; }
+.scene { width: 100%; height: auto; display: block; }
+
+@media (min-width: 480px) { .brand .tagline { display: inline; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+:root { color-scheme: dark; box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); height: 100%; }
+body { min-height: 100%; }
+header { top: env(safe-area-inset-top, 0px); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: rgba(7, 11, 31, 0.78); z-index: 10; }
+
+.moon { position: fixed; top: 76px; right: clamp(10px, 5vw, 110px); width: clamp(56px, 8vw, 110px); height: auto; z-index: 0; pointer-events: none; }
+.scene-wrap { max-width: none; height: clamp(150px, 19vw, 250px); overflow: hidden; margin: 0; }
+.scene { width: 100%; height: 100%; display: block; }
+.bucket-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.bucket-form { flex-wrap: wrap; align-items: center; }
+.form-label { width: 100%; font-size: 12px; color: var(--text-soft); }
+.section-form input[type="number"] { width: 84px; background: rgba(7, 11, 31, 0.5); border: 0.5px solid var(--line-strong); border-radius: 12px; padding: 10px 12px; height: 40px; }
+.section-form select { background: rgba(7, 11, 31, 0.5); border: 0.5px solid var(--line-strong); border-radius: 12px; height: 40px; padding: 0 10px; color: var(--text); font-size: 15px; }
+select option { background: #13214a; color: var(--text); }
+.folder-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.trash-head { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+#toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: #101b3d; border: 0.5px solid var(--line-strong); border-radius: 12px; padding: 10px 14px; display: none; align-items: center; gap: 12px; font-size: 14px; z-index: 30; max-width: calc(100% - 28px); }
+#toast.show { display: flex; }
+#toast button { background: none; border: none; color: var(--star-hi); font-weight: 700; cursor: pointer; padding: 2px 4px; }
+#modal { position: fixed; inset: 0; background: rgba(3, 6, 18, 0.7); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 40; }
+#modal.show { display: flex; }
+#modal .box { background: #13214a; border: 0.5px solid var(--line-strong); border-radius: 16px; padding: 20px; max-width: 360px; width: 100%; }
+#modal .m-title { font-family: var(--font-display); font-weight: 600; font-size: 18px; margin-bottom: 8px; }
+#modal .m-text { font-size: 14px; color: var(--text-soft); margin-bottom: 16px; }
+#modal .m-actions { display: flex; gap: 8px; justify-content: flex-end; }
+#modal .danger { background: var(--star-low); border-color: var(--star-low); color: #2a0f12; font-weight: 700; }
+@media (min-width: 760px) {
+  main { max-width: 960px; padding: 28px 28px 12px; }
+  header { padding: 16px 32px; }
+  .brand .mark { font-size: 24px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  .bucket-card { padding: 20px; }
+  .bucket-card .label { font-size: 19px; }
+  .folder-card .name { font-size: 17px; }
+  .task-row .text { font-size: 16px; }
+  .crumbs { font-size: 14px; }
+}
+@media (min-width: 1200px) { main { max-width: 1100px; } }
+</style>
+</head>
+<body>
+<svg class="sky" id="sky" aria-hidden="true"></svg>
+<svg class="moon" viewBox="-12 -12 64 64" aria-hidden="true"><defs><mask id="cres"><rect x="-12" y="-12" width="64" height="64" fill="#fff"/><circle cx="21" cy="12" r="11" fill="#000"/></mask></defs><circle cx="14" cy="14" r="26" fill="#f6e9b8" opacity="0.08"/><circle cx="14" cy="14" r="13" fill="#f6e9b8" mask="url(#cres)"/></svg>
+
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 28 28" width="22" height="22" aria-hidden="true"><defs><mask id="cres2"><rect width="28" height="28" fill="#fff"/><circle cx="17" cy="9" r="8.5" fill="#000"/></mask></defs><circle cx="12" cy="14" r="10" fill="#f6dc8e" mask="url(#cres2)"/><path d="M22,16 l1.2,2.6 2.8,.4 -2,2 .5,2.8 -2.5,-1.3 -2.5,1.3 .5,-2.8 -2,-2 2.8,-.4z" fill="#f6dc8e"/></svg><span class="mark">Tenggat</span>
+    <span class="tagline">folder tugas yang beres sendiri</span>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" id="trashBtn" aria-label="Buka sampah">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+      <span class="badge" id="trashBadge" style="display:none;"></span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <nav class="crumbs" id="crumbs" aria-label="Navigasi folder"></nav>
+  <div id="content"></div>
+  <p class="footer-note" id="note">Data tersimpan di browser ini.</p>
+</main>
+
+<div class="scene-wrap"><svg class="scene" viewBox="0 0 800 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g transform="translate(150,62) scale(0.62)" fill="#0f2150"><path d="M372,72 C362,56 332,46 300,47 C250,45 200,56 160,72 C130,84 102,92 72,92 C62,78 42,64 16,58 C28,74 40,86 54,95 C40,104 28,118 18,132 C42,126 62,114 74,102 C104,106 150,112 200,116 C250,120 304,118 334,104 C352,95 366,86 372,72 Z"/><path d="M286,112 C270,132 250,150 224,160 C252,154 276,142 304,116 Z"/><circle cx="336" cy="74" r="2.4" fill="#8fb4e8"/><path d="M370,74 C352,80 336,84 316,86" stroke="#8fb4e8" stroke-width="1.2" fill="none" opacity="0.6"/><path d="M300,98 L170,92 M290,104 L180,100 M270,109 L190,107" stroke="#1d3568" stroke-width="1.4" fill="none"/></g><g transform="translate(430,52) rotate(-18) scale(0.72)" fill="#14295a"><path d="M8,52 C22,30 50,14 84,20 C96,22 108,28 118,34 C108,36 100,38 94,42 C70,40 48,50 30,62 C24,56 14,54 8,52 Z"/><path d="M60,19 C64,8 73,4 80,6 C73,10 71,15 71,21 Z"/><path d="M12,54 C4,50 0,44 0,38 C8,41 14,46 18,52 Z"/><path d="M12,56 C5,60 2,66 4,72 C10,68 16,62 20,58 Z"/><circle cx="96" cy="29" r="1.6" fill="#8fb4e8"/></g><g transform="translate(560,92) rotate(8) scale(0.46)" fill="#14295a"><path d="M8,52 C22,30 50,14 84,20 C96,22 108,28 118,34 C108,36 100,38 94,42 C70,40 48,50 30,62 C24,56 14,54 8,52 Z"/><path d="M60,19 C64,8 73,4 80,6 C73,10 71,15 71,21 Z"/><path d="M12,54 C4,50 0,44 0,38 C8,41 14,46 18,52 Z"/><path d="M12,56 C5,60 2,66 4,72 C10,68 16,62 20,58 Z"/></g><path d="M-100,128 Q-75,116 -50,128 T0,128 T50,128 T100,128 T150,128 T200,128 T250,128 T300,128 T350,128 T400,128 T450,128 T500,128 T550,128 T600,128 T650,128 T700,128 T750,128 T800,128 T850,128 L900,190 L-100,190 Z" fill="#12274f"/><path d="M-60,146 Q-35,134 -10,146 T40,146 T90,146 T140,146 T190,146 T240,146 T290,146 T340,146 T390,146 T440,146 T490,146 T540,146 T590,146 T640,146 T690,146 T740,146 T790,146 T840,146 T890,146 L900,190 L-100,190 Z" fill="#0e2044"/><path d="M-20,166 Q5,157 30,166 T80,166 T130,166 T180,166 T230,166 T280,166 T330,166 T380,166 T430,166 T480,166 T530,166 T580,166 T630,166 T680,166 T730,166 T780,166 T830,166 T880,166 L900,190 L-100,190 Z" fill="#0a1736"/></svg></div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box"><div class="m-title"></div><div class="m-text"></div><div class="m-actions"><button type="button" class="btn" data-cancel>Batal</button><button type="button" class="btn danger" data-ok>Hapus</button></div></div></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "tenggat_v1";
+
+  var DEFAULT_BUCKETS = [
+    { id: "h2", label: "H-2 jam", ms: 2 * 60 * 60 * 1000 },
+    { id: "h24", label: "H-24 jam", ms: 24 * 60 * 60 * 1000 },
+    { id: "h72", label: "H-72 jam", ms: 72 * 60 * 60 * 1000 },
+    { id: "h30", label: "H-30 hari", ms: 30 * 24 * 60 * 60 * 1000 },
+    { id: "long", label: "Jangka panjang", ms: null }
+  ];
+  var BUCKETS_KEY = "tenggat_buckets_v1";
+  var UNITS = { menit: 60000, jam: 3600000, hari: 86400000, minggu: 604800000, bulan: 2592000000 };
+  function sortBuckets(a) {
+    return a.sort(function (x, y) {
+      if (x.ms == null) return 1;
+      if (y.ms == null) return -1;
+      return x.ms - y.ms;
+    });
+  }
+  function loadBuckets() {
+    try {
+      var raw = localStorage.getItem(BUCKETS_KEY);
+      var arr = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(arr)) return sortBuckets(arr);
+    } catch (e) {}
+    return DEFAULT_BUCKETS.slice();
+  }
+  var BUCKETS = loadBuckets();
+
+  var ICONS = {
+    plus: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    x: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    arrowRight: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    restore: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h9a5 5 0 0 1 0 10h-2"/><path d="M4 10l4-4M4 10l4 4"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg>'
+  };
+
+  function loadFolders() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  var cloudDoc = null;
+  var cloudTimer = null;
+  function snapshot() { return JSON.parse(JSON.stringify(folders)); }
+  function payload() { return { folders: snapshot(), buckets: JSON.parse(JSON.stringify(BUCKETS)) }; }
+  function saveFolders() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(folders)); localStorage.setItem(BUCKETS_KEY, JSON.stringify(BUCKETS)); } catch (e) {}
+    if (cloudDoc) {
+      clearTimeout(cloudTimer);
+      cloudTimer = setTimeout(function () {
+        try { cloudDoc.set(payload()).catch(function () {}); } catch (e) {}
+      }, 600);
+    }
+  }
+  function connectCloud() {
+    if (!window.claude || !window.claude.use) return;
+    Promise.all([window.claude.use("db"), window.claude.use("user")]).then(function (r) {
+      var db = r[0], user = r[1];
+      if (!db || !user) return;
+      return user.id().then(function (uid) {
+        if (!uid) return;
+        var ref = db.collection("data/users/" + uid).doc("tenggat");
+        return ref.get().then(function (snap) {
+          var d = snap.exists ? snap.data() : null;
+          if (d && d.folders) {
+            folders = JSON.parse(JSON.stringify(d.folders));
+            if (Array.isArray(d.buckets)) { BUCKETS = sortBuckets(JSON.parse(JSON.stringify(d.buckets))); }
+            try { localStorage.setItem(BUCKETS_KEY, JSON.stringify(BUCKETS)); } catch (e) {}
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(folders)); } catch (e) {}
+          } else if (folders.length) {
+            ref.set(payload()).catch(function () {});
+          }
+          cloudDoc = ref;
+          var note = document.getElementById("note");
+          if (note) note.textContent = "Datamu tersimpan di akunmu dan hanya bisa dilihat olehmu.";
+          render();
+        });
+      });
+    }).catch(function () {});
+  }
+
+  var folders = loadFolders();
+  var view = "root";
+  var currentBucket = null;
+  var currentFolder = null;
+  var movingId = null;
+
+  function uid() { return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function bucketOf(id) { return BUCKETS.filter(function (b) { return b.id === id; })[0]; }
+  function folderOf(id) { return folders.filter(function (f) { return f.id === id; })[0]; }
+  function deadlineOf(f) {
+    var b = bucketOf(f.bucketId);
+    if (!b || b.ms == null) return null;
+    return f.createdAt + b.ms;
+  }
+
+  function checkExpiry() {
+    var now = Date.now();
+    var changed = false;
+    folders.forEach(function (f) {
+      if (!f.deleted) {
+        var d = deadlineOf(f);
+        if (d != null && d <= now) { f.deleted = true; f.expiredAt = now; changed = true; }
+      }
+    });
+    if (changed) saveFolders();
+  }
+
+  function fmtRemain(ms) {
+    if (ms <= 0) return "kadaluarsa";
+    var day = Math.floor(ms / 86400000); ms %= 86400000;
+    var hr = Math.floor(ms / 3600000); ms %= 3600000;
+    var min = Math.floor(ms / 60000);
+    if (day > 0) return day + "h " + hr + "j lagi";
+    if (hr > 0) return hr + "j " + min + "m lagi";
+    return Math.max(min, 1) + "m lagi";
+  }
+
+  function statusColor(pct) {
+    if (pct > 0.4) return "var(--star-hi)";
+    if (pct > 0.15) return "var(--star-mid)";
+    return "var(--star-low)";
+  }
+
+  function esc(s) {
+    var d = document.createElement("div");
+    d.textContent = s == null ? "" : s;
+    return d.innerHTML;
+  }
+
+  function emptyHtml(lead, body) {
+    return '<div class="empty"><div class="lead">' + esc(lead) + '</div><div>' + esc(body) + '</div></div>';
+  }
+
+  function bucketCardHtml(b) {
+    var count = folders.filter(function (f) { return f.bucketId === b.id && !f.deleted; }).length;
+    return '<div class="bucket-card" role="button" tabindex="0" data-action="open-bucket" data-id="' + b.id + '">' +
+      '<div class="bucket-top"><div class="label">' + esc(b.label) + '</div>' +
+      '<button type="button" class="mini-btn" data-action="del-bucket" data-id="' + b.id + '" aria-label="Hapus kategori waktu">' + ICONS.x + '</button></div>' +
+      '<div class="count">' + count + ' folder aktif</div>' +
+      '</div>';
+  }
+
+  function moveSelectHtml(f) {
+    var opts = BUCKETS.filter(function (b) { return b.id !== f.bucketId; })
+      .map(function (b) { return '<option value="' + b.id + '">' + esc(b.label) + '</option>'; })
+      .join("");
+    return '<span onclick="event.stopPropagation()"><select class="move-select" data-action="do-move" data-id="' + f.id + '"><option value="">Pindah ke...</option>' + opts + '</select></span>';
+  }
+
+  function starsHtml(pct, color) {
+    var lit = Math.max(1, Math.min(5, Math.ceil(pct * 5)));
+    var out = "";
+    for (var i = 0; i < 5; i++) {
+      var c = i < lit ? color : "var(--star-off)";
+      out += '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="' + c + '" d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5l-5.9 3.3 1.3-6.7L2.5 9.5l6.6-.8z"/></svg>';
+    }
+    return '<span class="stars">' + out + '</span>';
+  }
+
+  function folderCardHtml(f) {
+    var d = deadlineOf(f);
+    var now = Date.now();
+    var remain = d != null ? d - now : null;
+    var b = bucketOf(f.bucketId);
+    var pct = d != null ? Math.max(0, Math.min(1, remain / b.ms)) : 1;
+    var color = d != null ? statusColor(pct) : "var(--star-hi)";
+    var doneCount = f.tasks.filter(function (t) { return t.done; }).length;
+    var moving = movingId === f.id;
+    return '<div class="folder-card" role="button" tabindex="0" data-action="open-folder" data-id="' + f.id + '">' +
+      '<div class="row">' +
+      '<span class="name">' + esc(f.name) + '</span>' +
+      '</div>' +
+      '<div class="progress-count">' + doneCount + '/' + f.tasks.length + ' tugas selesai</div>' +
+      '<div class="stub">' +
+      (moving ? moveSelectHtml(f) : '<span class="countdown">' + (d != null ? fmtRemain(remain) : "tanpa batas") + '</span>') +
+      starsHtml(pct, color) +
+      '<button class="mini-btn" data-action="trash-folder" data-id="' + f.id + '" aria-label="Buang ke Sampah">' + ICONS.trash + '</button>' +
+      '<button class="mini-btn" data-action="move-toggle" data-id="' + f.id + '" aria-label="Pindahkan folder">' + ICONS.arrowRight + '</button>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function taskRowHtml(t) {
+    return '<div class="task-row">' +
+      '<input type="checkbox" data-action="toggle-task" data-id="' + t.id + '" ' + (t.done ? "checked" : "") + ' aria-label="Tandai tugas selesai">' +
+      '<span class="text ' + (t.done ? "done" : "") + '">' + esc(t.text) + '</span>' +
+      '<button class="icon-btn" style="width:30px;height:30px;" data-action="del-task" data-id="' + t.id + '" aria-label="Hapus tugas">' + ICONS.x + '</button>' +
+      '</div>';
+  }
+
+  function trashCardHtml(f) {
+    return '<div class="trash-card">' +
+      '<div class="row"><span class="name">' + esc(f.name) + '</span></div>' +
+      '<div class="meta">Dari ' + esc(bucketOf(f.bucketId).label) + (f.manual ? ' · dibuang manual' : ' · waktu habis') + '</div>' +
+      '<div class="trash-actions" style="margin-top:10px;">' +
+      '<button class="btn" data-action="restore" data-id="' + f.id + '">' + ICONS.restore + 'Kembalikan</button>' +
+      '<button class="btn" data-action="delete-forever" data-id="' + f.id + '">' + ICONS.trash + 'Hapus permanen</button>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function addFolderFormHtml() {
+    return '<form class="section-form" data-action="add-folder">' +
+      '<input type="text" name="name" placeholder="Nama folder baru, misalnya Penelitian" required>' +
+      '<button type="submit" class="btn">' + ICONS.plus + 'Tambah</button>' +
+      '</form>';
+  }
+
+  function addTaskFormHtml() {
+    return '<form class="section-form" data-action="add-task">' +
+      '<input type="text" name="text" placeholder="Tugas baru" required>' +
+      '<button type="submit" class="btn">' + ICONS.plus + 'Tambah</button>' +
+      '</form>';
+  }
+
+  var toastTimer = null;
+  function toast(msg, undoFn) {
+    var el = document.getElementById("toast");
+    el.innerHTML = '<span></span>' + (undoFn ? '<button type="button" data-undo="1">Urungkan</button>' : "");
+    el.firstChild.textContent = msg;
+    el.className = "show";
+    el._undo = undoFn || null;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = ""; el._undo = null; }, 7000);
+  }
+  function confirmDialog(title, text, okLabel, onOk) {
+    var m = document.getElementById("modal");
+    m.querySelector(".m-title").textContent = title;
+    m.querySelector(".m-text").textContent = text;
+    m.querySelector("[data-ok]").textContent = okLabel;
+    m._ok = onOk;
+    m.className = "show";
+    m.querySelector("[data-cancel]").focus();
+  }
+  function closeModal() {
+    var m = document.getElementById("modal");
+    m.className = "";
+    m._ok = null;
+  }
+  function addBucketFormHtml() {
+    return '<form class="section-form bucket-form" data-action="add-bucket">' +
+      '<span class="form-label">Tambah kategori waktu</span>' +
+      '<input type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="5" required aria-label="Jumlah waktu">' +
+      '<select aria-label="Satuan waktu"><option value="menit">menit</option><option value="jam" selected>jam</option><option value="hari">hari</option><option value="minggu">minggu</option><option value="bulan">bulan</option></select>' +
+      '<button type="submit" class="btn">' + ICONS.plus + 'Tambah</button>' +
+      '</form>';
+  }
+  function folderActionsHtml(f) {
+    return '<div class="folder-actions">' + moveSelectHtml(f) +
+      '<button type="button" class="btn" data-action="trash-folder" data-id="' + f.id + '">' + ICONS.trash + 'Buang ke Sampah</button></div>';
+  }
+  function buildSky() {
+    var svg = document.getElementById("sky");
+    var w = window.innerWidth || 400, h = window.innerHeight || 700;
+    svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+    var seed = 7;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    var n = Math.min(260, Math.round(w * h / 5200));
+    var out = "", i;
+    for (i = 0; i < n; i++) {
+      out += '<circle cx="' + (rnd() * w).toFixed(1) + '" cy="' + (rnd() * h).toFixed(1) + '" r="' + (0.5 + rnd() * 1.1).toFixed(1) + '" fill="#fff" opacity="' + (0.25 + rnd() * 0.7).toFixed(2) + '"/>';
+    }
+    var sp = Math.max(6, Math.round(w * h / 60000));
+    for (i = 0; i < sp; i++) {
+      var x = rnd() * w, y = rnd() * h * 0.8, r = 4 + rnd() * 4;
+      out += '<path d="M' + x.toFixed(1) + ',' + (y - r).toFixed(1) + ' Q' + x.toFixed(1) + ',' + y.toFixed(1) + ' ' + (x + r).toFixed(1) + ',' + y.toFixed(1) +
+        ' Q' + x.toFixed(1) + ',' + y.toFixed(1) + ' ' + x.toFixed(1) + ',' + (y + r).toFixed(1) +
+        ' Q' + x.toFixed(1) + ',' + y.toFixed(1) + ' ' + (x - r).toFixed(1) + ',' + y.toFixed(1) +
+        ' Q' + x.toFixed(1) + ',' + y.toFixed(1) + ' ' + x.toFixed(1) + ',' + (y - r).toFixed(1) + 'Z" fill="#f6e3a1" opacity="0.85"/>';
+    }
+    svg.innerHTML = out;
+  }
+
+  function renderCrumbs() {
+    var el = document.getElementById("crumbs");
+    var html = '<button data-action="nav-root">Beranda</button>';
+    if (currentBucket) {
+      html += '<span class="sep">/</span>';
+      html += view === "bucket"
+        ? '<span class="current">' + esc(bucketOf(currentBucket).label) + '</span>'
+        : '<button data-action="nav-bucket">' + esc(bucketOf(currentBucket).label) + '</button>';
+    }
+    if (currentFolder && view === "folder") {
+      var f = folderOf(currentFolder);
+      html += '<span class="sep">/</span><span class="current">' + esc(f ? f.name : "") + '</span>';
+    }
+    if (view === "trash") {
+      html += '<span class="sep">/</span><span class="current">Sampah</span>';
+    }
+    el.innerHTML = html;
+  }
+
+  function renderContent() {
+    var el = document.getElementById("content");
+    if (view === "root") {
+      el.innerHTML = addBucketFormHtml() + (BUCKETS.length ? '<div class="grid">' + BUCKETS.map(bucketCardHtml).join("") + '</div>' : emptyHtml("Belum ada kategori waktu", "Tambahkan satu di kolom atas, misalnya 5 jam."));
+    } else if (view === "bucket") {
+      var list = folders.filter(function (f) { return f.bucketId === currentBucket && !f.deleted; });
+      var html = addFolderFormHtml();
+      html += list.length === 0
+        ? emptyHtml("Folder ini masih kosong", "Buat folder pertama untuk kategori waktu ini di kolom atas.")
+        : '<div class="grid">' + list.map(folderCardHtml).join("") + '</div>';
+      el.innerHTML = html;
+    } else if (view === "folder") {
+      var f = folderOf(currentFolder);
+      if (!f) { view = "root"; currentBucket = null; currentFolder = null; render(); return; }
+      var html2 = folderActionsHtml(f) + addTaskFormHtml();
+      html2 += f.tasks.length === 0
+        ? emptyHtml("Belum ada tugas", "Tambahkan tugas pertama di kolom atas.")
+        : '<div class="task-list">' + f.tasks.map(taskRowHtml).join("") + '</div>';
+      el.innerHTML = html2;
+    } else if (view === "trash") {
+      var trashed = folders.filter(function (f) { return f.deleted; })
+        .sort(function (a, b) { return (b.expiredAt || 0) - (a.expiredAt || 0); });
+      el.innerHTML = trashed.length === 0
+        ? emptyHtml("Sampah kosong", "Folder yang lewat tenggat atau kamu buang akan muncul di sini dan bisa dikembalikan.")
+        : '<div class="trash-head"><button type="button" class="btn" data-action="empty-trash">' + ICONS.trash + 'Kosongkan Sampah</button></div><div class="grid">' + trashed.map(trashCardHtml).join("") + '</div>';
+    }
+  }
+
+  function updateTrashBadge() {
+    var count = folders.filter(function (f) { return f.deleted; }).length;
+    var badge = document.getElementById("trashBadge");
+    if (count > 0) { badge.textContent = String(count); badge.style.display = "flex"; }
+    else { badge.style.display = "none"; }
+  }
+
+  function render() {
+    checkExpiry();
+    renderCrumbs();
+    renderContent();
+    updateTrashBadge();
+  }
+
+  document.getElementById("crumbs").addEventListener("click", function (e) {
+    var el = e.target.closest("[data-action]");
+    if (!el) return;
+    var action = el.getAttribute("data-action");
+    if (action === "nav-root") { view = "root"; currentBucket = null; currentFolder = null; movingId = null; render(); }
+    else if (action === "nav-bucket") { view = "bucket"; currentFolder = null; movingId = null; render(); }
+  });
+
+  document.getElementById("trashBtn").addEventListener("click", function () {
+    view = "trash"; movingId = null; render();
+  });
+
+  document.getElementById("content").addEventListener("click", function (e) {
+    var el = e.target.closest("[data-action]");
+    if (!el) return;
+    var action = el.getAttribute("data-action");
+    var id = el.getAttribute("data-id");
+    if (action === "open-bucket") { currentBucket = id; currentFolder = null; view = "bucket"; movingId = null; render(); }
+    else if (action === "open-folder") { currentFolder = id; currentBucket = folderOf(id).bucketId; view = "folder"; movingId = null; render(); }
+    else if (action === "move-toggle") { movingId = movingId === id ? null : id; render(); }
+    else if (action === "del-task") {
+      var f = folderOf(currentFolder);
+      var pos = -1, removed = null;
+      f.tasks.forEach(function (t, i) { if (t.id === id) { pos = i; removed = t; } });
+      if (pos < 0) return;
+      f.tasks.splice(pos, 1);
+      saveFolders(); render();
+      toast("Tugas dihapus.", function () { f.tasks.splice(pos, 0, removed); saveFolders(); render(); });
+    } else if (action === "trash-folder") {
+      var tf = folderOf(id);
+      tf.deleted = true; tf.expiredAt = Date.now(); tf.manual = true;
+      if (view === "folder") { view = "bucket"; currentFolder = null; }
+      movingId = null; saveFolders(); render();
+      toast("“" + tf.name + "” dipindah ke Sampah.", function () {
+        tf.deleted = false; delete tf.expiredAt; delete tf.manual; saveFolders(); render();
+      });
+    } else if (action === "restore") {
+      var rf = folderOf(id);
+      rf.deleted = false; rf.createdAt = Date.now(); delete rf.expiredAt; delete rf.manual;
+      saveFolders(); render();
+    } else if (action === "delete-forever") {
+      var df = folderOf(id);
+      confirmDialog("Hapus permanen?", "“" + df.name + "” beserta semua tugasnya akan hilang dan tidak bisa dikembalikan.", "Hapus permanen", function () {
+        folders = folders.filter(function (x) { return x.id !== id; });
+        saveFolders(); render();
+      });
+    } else if (action === "empty-trash") {
+      var cnt = folders.filter(function (x) { return x.deleted; }).length;
+      confirmDialog("Kosongkan Sampah?", cnt + " folder akan dihapus permanen dan tidak bisa dikembalikan.", "Kosongkan", function () {
+        folders = folders.filter(function (x) { return !x.deleted; });
+        saveFolders(); render();
+      });
+    } else if (action === "del-bucket") {
+      var bk = bucketOf(id);
+      var used = folders.filter(function (x) { return x.bucketId === id; }).length;
+      if (used) { toast("Kategori ini masih berisi folder, termasuk yang ada di Sampah. Kosongkan dulu."); return; }
+      confirmDialog("Hapus kategori waktu?", "“" + bk.label + "” akan dihapus.", "Hapus", function () {
+        BUCKETS = BUCKETS.filter(function (b) { return b.id !== id; });
+        saveFolders(); render();
+        toast("Kategori dihapus.", function () { BUCKETS.push(bk); sortBuckets(BUCKETS); saveFolders(); render(); });
+      });
+    }
+  });
+
+  document.getElementById("content").addEventListener("change", function (e) {
+    var el = e.target;
+    if (el.matches('[data-action="toggle-task"]')) {
+      var f = folderOf(currentFolder);
+      var t = f.tasks.filter(function (x) { return x.id === el.getAttribute("data-id"); })[0];
+      t.done = el.checked;
+      saveFolders(); render();
+    } else if (el.matches('[data-action="do-move"]')) {
+      var val = el.value;
+      if (!val) return;
+      var mf = folderOf(el.getAttribute("data-id"));
+      mf.bucketId = val; mf.createdAt = Date.now();
+      if (view === "folder") currentBucket = val;
+      movingId = null; saveFolders(); render();
+    }
+  });
+
+  document.getElementById("content").addEventListener("submit", function (e) {
+    var form = e.target;
+    if (form.matches('[data-action="add-folder"]')) {
+      e.preventDefault();
+      var name = form.querySelector("input[type=text]").value.trim();
+      if (!name) return;
+      folders.push({ id: uid(), bucketId: currentBucket, name: name, createdAt: Date.now(), deleted: false, tasks: [] });
+      saveFolders(); form.reset(); render();
+    } else if (form.matches('[data-action="add-bucket"]')) {
+      e.preventDefault();
+      var num = parseInt(form.querySelector("input[type=number]").value, 10);
+      var unit = form.querySelector("select").value;
+      if (!num || num < 1 || !UNITS[unit]) return;
+      var ms = num * UNITS[unit];
+      if (ms > 3650 * 86400000) { toast("Maksimal sekitar 10 tahun."); return; }
+      if (BUCKETS.some(function (b) { return b.ms === ms; })) { toast("Kategori dengan durasi itu sudah ada."); return; }
+      BUCKETS.push({ id: "b" + uid(), label: "H-" + num + " " + unit, ms: ms });
+      sortBuckets(BUCKETS); saveFolders(); form.reset(); render();
+    } else if (form.matches('[data-action="add-task"]')) {
+      e.preventDefault();
+      var text = form.querySelector("input[type=text]").value.trim();
+      if (!text) return;
+      var f = folderOf(currentFolder);
+      f.tasks.push({ id: uid(), text: text, done: false });
+      saveFolders(); form.reset(); render();
+    }
+  });
+
+  document.getElementById("toast").addEventListener("click", function (e) {
+    if (e.target.getAttribute("data-undo") && this._undo) {
+      var fn = this._undo; this._undo = null; this.className = ""; fn();
+    }
+  });
+  document.getElementById("modal").addEventListener("click", function (e) {
+    if (e.target.hasAttribute("data-ok")) { var fn = this._ok; closeModal(); if (fn) fn(); }
+    else if (e.target.hasAttribute("data-cancel") || e.target === this) closeModal();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeModal();
+    var t = e.target;
+    if ((e.key === "Enter" || e.key === " ") && t && t.getAttribute && t.getAttribute("role") === "button") { e.preventDefault(); t.click(); }
+  });
+  var skyTimer = null;
+  window.addEventListener("resize", function () { clearTimeout(skyTimer); skyTimer = setTimeout(buildSky, 200); });
+  buildSky();
+
+  setInterval(render, 30000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) render();
+  });
+
+  render();
+  connectCloud();
+})();
+</script>
+</body>
+</html>
