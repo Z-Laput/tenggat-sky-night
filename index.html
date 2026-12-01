@@ -290,6 +290,23 @@ select option { background: #13214a; color: var(--text); }
   .crumbs { font-size: 14px; }
 }
 @media (min-width: 1200px) { main { max-width: 1100px; } }
+
+.panel { background: var(--panel); border: 0.5px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+.panel h3 { font-family: var(--font-display); font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+.panel p { font-size: 14px; color: var(--text-soft); margin: 0 0 12px; line-height: 1.55; }
+.panel strong { color: var(--text); }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.stack input, .stack textarea { width: 100%; background: rgba(7, 11, 31, 0.5); border: 0.5px solid var(--line-strong); border-radius: 12px; padding: 10px 12px; color: var(--text); font-size: 15px; font-family: inherit; }
+.stack textarea { font-family: var(--font-mono); font-size: 12px; }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn-primary { background: var(--star-hi); border-color: var(--star-hi); color: #1a2550; font-weight: 700; }
+.btn-primary:hover { background: #fbe7a6; }
+.file-btn { cursor: pointer; }
+details.steps { margin-bottom: 12px; }
+details.steps summary { cursor: pointer; color: var(--star-hi); font-size: 14px; margin-bottom: 10px; }
+details.steps ol { padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--text-soft); margin: 0 0 12px; }
+pre.code { background: rgba(7, 11, 31, 0.6); border: 0.5px solid var(--line); border-radius: 10px; padding: 10px; font-family: var(--font-mono); font-size: 12px; overflow: auto; white-space: pre; margin: 0; }
+#syncDot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--star-hi); display: none; }
 </style>
 </head>
 <body>
@@ -302,6 +319,7 @@ select option { background: #13214a; color: var(--text); }
     <span class="tagline">folder tugas yang beres sendiri</span>
   </div>
   <div class="header-actions">
+    <button class="icon-btn" id="syncBtn" aria-label="Sinkronisasi dan cadangan"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .7-7.9A6 6 0 0 0 6.2 9.6 4.2 4.2 0 0 0 7 18z"/></svg><span id="syncDot"></span></button>
     <button class="icon-btn" id="trashBtn" aria-label="Buka sampah">
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg>
       <span class="badge" id="trashBadge" style="display:none;"></span>
@@ -371,7 +389,7 @@ select option { background: #13214a; color: var(--text); }
   var cloudDoc = null;
   var cloudTimer = null;
   function snapshot() { return JSON.parse(JSON.stringify(folders)); }
-  function payload() { return { folders: snapshot(), buckets: JSON.parse(JSON.stringify(BUCKETS)) }; }
+  function payload() { return { folders: snapshot(), buckets: JSON.parse(JSON.stringify(BUCKETS)), writer: clientId, updatedAt: Date.now() }; }
   function saveFolders() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(folders)); localStorage.setItem(BUCKETS_KEY, JSON.stringify(BUCKETS)); } catch (e) {}
     if (cloudDoc) {
@@ -601,6 +619,195 @@ select option { background: #13214a; color: var(--text); }
     svg.innerHTML = out;
   }
 
+  var FIREBASE_CONFIG = null;
+  var FB_CFG_KEY = "tenggat_fbconfig";
+  var clientId = Math.random().toString(36).slice(2);
+  var fb = { ready: false, loading: false, user: null, unsub: null, error: "", auth: null, fs: null };
+
+  function getFbConfig() {
+    if (FIREBASE_CONFIG) return FIREBASE_CONFIG;
+    try { var raw = localStorage.getItem(FB_CFG_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var sc = document.createElement("script");
+      sc.src = src; sc.onload = res; sc.onerror = rej;
+      document.head.appendChild(sc);
+    });
+  }
+  function tick() {
+    var a = document.activeElement, c = document.getElementById("content");
+    if (a && c && c.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    render();
+  }
+  function ensureBuckets() {
+    folders.forEach(function (f) {
+      if (!Array.isArray(f.tasks)) f.tasks = [];
+      if (!bucketOf(f.bucketId)) {
+        var d0 = DEFAULT_BUCKETS.filter(function (b) { return b.id === f.bucketId; })[0];
+        if (d0) BUCKETS.push(d0);
+        else { if (!BUCKETS.length) BUCKETS.push(DEFAULT_BUCKETS[1]); f.bucketId = BUCKETS[0].id; }
+      }
+    });
+    sortBuckets(BUCKETS);
+  }
+  function resetViewIfGone() {
+    if (currentBucket && !bucketOf(currentBucket)) { view = "root"; currentBucket = null; currentFolder = null; }
+    if (currentFolder && !folderOf(currentFolder)) { view = currentBucket ? "bucket" : "root"; currentFolder = null; }
+  }
+  function applyRemote(d) {
+    folders = JSON.parse(JSON.stringify(d.folders || []));
+    if (Array.isArray(d.buckets)) BUCKETS = sortBuckets(JSON.parse(JSON.stringify(d.buckets)));
+    ensureBuckets(); resetViewIfGone(); movingId = null;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(folders)); localStorage.setItem(BUCKETS_KEY, JSON.stringify(BUCKETS)); } catch (e) {}
+    tick();
+  }
+  function mergeRemote(d) {
+    var fm = {}; folders.forEach(function (f) { fm[f.id] = f; });
+    (d.folders || []).forEach(function (f) { fm[f.id] = f; });
+    folders = Object.keys(fm).map(function (k) { return fm[k]; });
+    var bm = {}; BUCKETS.forEach(function (b) { bm[b.id] = b; });
+    (d.buckets || []).forEach(function (b) { bm[b.id] = b; });
+    BUCKETS = sortBuckets(Object.keys(bm).map(function (k) { return bm[k]; }));
+    ensureBuckets();
+  }
+  function onAuth(user) {
+    fb.user = user;
+    if (fb.unsub) { fb.unsub(); fb.unsub = null; }
+    cloudDoc = null;
+    if (!user) { tick(); return; }
+    var ref = fb.fs.collection("users").doc(user.uid).collection("data").doc("tenggat");
+    ref.get().then(function (snap) {
+      var d = snap.exists ? snap.data() : null;
+      var synced = null;
+      try { synced = localStorage.getItem("tenggat_synced_uid"); } catch (e) {}
+      if (d && d.folders) { if (synced !== user.uid) mergeRemote(d); else applyRemote(d); }
+      try { localStorage.setItem("tenggat_synced_uid", user.uid); } catch (e) {}
+      cloudDoc = ref;
+      saveFolders();
+      fb.unsub = ref.onSnapshot(function (s) {
+        var d2 = s.exists ? s.data() : null;
+        if (!d2 || d2.writer === clientId || (s.metadata && s.metadata.hasPendingWrites)) return;
+        applyRemote(d2);
+      }, function () {});
+      tick();
+    }).catch(function () { toast("Gagal terhubung ke penyimpanan online."); });
+  }
+  function initFirebase() {
+    var cfg = getFbConfig();
+    if (!cfg || !cfg.apiKey || fb.loading || fb.ready) return;
+    fb.loading = true; fb.error = "";
+    var base = "https://www.gstatic.com/firebasejs/10.12.2/";
+    loadScript(base + "firebase-app-compat.js")
+      .then(function () { return loadScript(base + "firebase-auth-compat.js"); })
+      .then(function () { return loadScript(base + "firebase-firestore-compat.js"); })
+      .then(function () {
+        firebase.initializeApp(cfg);
+        fb.auth = firebase.auth(); fb.fs = firebase.firestore();
+        fb.ready = true; fb.loading = false;
+        fb.auth.onAuthStateChanged(onAuth);
+      })
+      .catch(function () { fb.loading = false; fb.error = "Gagal memuat Firebase. Periksa koneksi internet."; tick(); });
+  }
+  function authMsg(e) {
+    var c = (e && e.code) || "";
+    if (c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found") return "Email atau kata sandi salah.";
+    if (c === "auth/email-already-in-use") return "Email itu sudah terdaftar. Coba Masuk.";
+    if (c === "auth/weak-password") return "Kata sandi minimal 6 karakter.";
+    if (c === "auth/invalid-email") return "Format email tidak valid.";
+    if (c === "auth/network-request-failed") return "Tidak ada koneksi internet.";
+    return "Gagal: " + (c || "coba lagi");
+  }
+  function doAuth(mode, form) {
+    if (!fb.ready) { toast("Firebase belum siap, tunggu sebentar."); return; }
+    var email = form.querySelector("input[type=email]").value.trim();
+    var pass = form.querySelector("input[type=password]").value;
+    if (!email || !pass) { toast("Isi email dan kata sandi."); return; }
+    var p = mode === "signup" ? fb.auth.createUserWithEmailAndPassword(email, pass) : fb.auth.signInWithEmailAndPassword(email, pass);
+    p.catch(function (e) { toast(authMsg(e)); });
+  }
+  function saveFbCfg(form) {
+    var txt = form.querySelector("textarea").value, cfg = {}, re = /(\w+)\s*:\s*["']([^"']+)["']/g, m;
+    while ((m = re.exec(txt))) cfg[m[1]] = m[2];
+    if (!cfg.apiKey || !cfg.projectId) { toast("Konfigurasi belum lengkap. Salin seluruh blok firebaseConfig."); return; }
+    try { localStorage.setItem(FB_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+    initFirebase(); render();
+  }
+  function exportBackup() {
+    var data = { app: "tenggat", v: 2, exportedAt: Date.now(), folders: folders, buckets: BUCKETS };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "tenggat-cadangan-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+  }
+  function importBackup(input) {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var data = JSON.parse(String(rd.result));
+        if (!data || !Array.isArray(data.folders)) throw new Error("bad");
+        confirmDialog("Pulihkan cadangan?", "Data di perangkat ini akan diganti dengan isi cadangan (" + data.folders.length + " folder).", "Pulihkan", function () {
+          folders = data.folders;
+          if (Array.isArray(data.buckets) && data.buckets.length) BUCKETS = sortBuckets(data.buckets);
+          ensureBuckets(); resetViewIfGone(); saveFolders(); render(); toast("Cadangan dipulihkan.");
+        });
+      } catch (e) { toast("File cadangan tidak valid."); }
+      input.value = "";
+    };
+    rd.readAsText(file);
+  }
+  function updateSyncDot() {
+    var dot = document.getElementById("syncDot");
+    if (dot) dot.style.display = fb.user ? "block" : "none";
+  }
+  var RULES = [
+    "rules_version = '2';",
+    "service cloud.firestore {",
+    "  match /databases/{database}/documents {",
+    "    match /users/{uid}/{document=**} {",
+    "      allow read, write: if request.auth != null && request.auth.uid == uid;",
+    "    }",
+    "  }",
+    "}"
+  ].join("\n");
+  function syncViewHtml() {
+    var cfg = getFbConfig(), h = '<div class="panel"><h3>Sinkronisasi antar perangkat</h3>';
+    if (!cfg) {
+      h += '<p>Hubungkan Tenggat ke proyek Firebase milikmu sendiri. Datamu tersimpan di akunmu dan otomatis sama di semua perangkat yang kamu masuki.</p>' +
+        '<details class="steps"><summary>Cara menyiapkan (sekali saja)</summary><ol>' +
+        '<li>Buka console.firebase.google.com, masuk dengan akun Google, lalu Create a project (matikan Google Analytics).</li>' +
+        '<li>Build, Authentication, Get started, lalu aktifkan Email/Password.</li>' +
+        '<li>Build, Firestore Database, Create database. Di tab Rules, hapus isinya, tempel aturan di bawah, lalu Publish.</li>' +
+        '<li>Project settings (ikon roda gigi), Your apps, pilih ikon web, daftarkan aplikasi, lalu salin blok firebaseConfig.</li>' +
+        '<li>Tempel di kolom di bawah dan simpan.</li></ol><pre class="code">' + esc(RULES) + '</pre></details>' +
+        '<form class="stack" data-action="save-fbcfg"><textarea rows="7" placeholder="Tempel blok firebaseConfig di sini" required aria-label="Konfigurasi Firebase"></textarea>' +
+        '<button type="submit" class="btn btn-primary">Simpan konfigurasi</button></form>';
+    } else if (fb.error) {
+      h += '<p>' + esc(fb.error) + '</p>';
+    } else if (!fb.ready) {
+      h += '<p>Menghubungkan...</p>';
+    } else if (!fb.user) {
+      h += '<p>Masuk atau daftar supaya data tersinkron.</p>' +
+        '<form class="stack" data-action="auth-form"><input type="email" placeholder="Email" autocomplete="email" required aria-label="Email">' +
+        '<input type="password" placeholder="Kata sandi" autocomplete="current-password" required aria-label="Kata sandi">' +
+        '<div class="row-actions"><button type="submit" class="btn btn-primary">Masuk</button>' +
+        '<button type="button" class="btn" data-action="signup">Daftar</button>' +
+        '<button type="button" class="btn" data-action="reset-pass">Lupa sandi</button></div></form>';
+    } else {
+      h += '<p>Masuk sebagai <strong>' + esc(fb.user.email || "") + '</strong>. Perubahan otomatis dikirim ke semua perangkat.</p>' +
+        '<div class="row-actions"><button type="button" class="btn" data-action="signout">Keluar</button></div>';
+    }
+    if (cfg) h += '<div class="row-actions" style="margin-top:12px"><button type="button" class="btn" data-action="clear-fbcfg">Ganti konfigurasi</button></div>';
+    h += '</div><div class="panel"><h3>Cadangan data</h3><p>Simpan semua folder dan tugasmu ke file, atau pulihkan dari file cadangan. Cocok untuk memindahkan data tanpa akun.</p>' +
+      '<div class="row-actions"><button type="button" class="btn" data-action="export">Unduh cadangan</button>' +
+      '<label class="btn file-btn">Pulihkan dari file<input type="file" id="importFile" accept=".json,application/json" hidden></label></div></div>';
+    return h;
+  }
+
   function renderCrumbs() {
     var el = document.getElementById("crumbs");
     var html = '<button data-action="nav-root">Beranda</button>';
@@ -616,6 +823,9 @@ select option { background: #13214a; color: var(--text); }
     }
     if (view === "trash") {
       html += '<span class="sep">/</span><span class="current">Sampah</span>';
+    }
+    if (view === "sync") {
+      html += '<span class="sep">/</span><span class="current">Sinkronisasi dan cadangan</span>';
     }
     el.innerHTML = html;
   }
@@ -639,6 +849,8 @@ select option { background: #13214a; color: var(--text); }
         ? emptyHtml("Belum ada tugas", "Tambahkan tugas pertama di kolom atas.")
         : '<div class="task-list">' + f.tasks.map(taskRowHtml).join("") + '</div>';
       el.innerHTML = html2;
+    } else if (view === "sync") {
+      el.innerHTML = syncViewHtml();
     } else if (view === "trash") {
       var trashed = folders.filter(function (f) { return f.deleted; })
         .sort(function (a, b) { return (b.expiredAt || 0) - (a.expiredAt || 0); });
@@ -660,6 +872,7 @@ select option { background: #13214a; color: var(--text); }
     renderCrumbs();
     renderContent();
     updateTrashBadge();
+    updateSyncDot();
   }
 
   document.getElementById("crumbs").addEventListener("click", function (e) {
@@ -671,7 +884,10 @@ select option { background: #13214a; color: var(--text); }
   });
 
   document.getElementById("trashBtn").addEventListener("click", function () {
-    view = "trash"; movingId = null; render();
+    view = "trash"; movingId = null; currentBucket = null; currentFolder = null; render();
+  });
+  document.getElementById("syncBtn").addEventListener("click", function () {
+    view = "sync"; movingId = null; currentBucket = null; currentFolder = null; initFirebase(); render();
   });
 
   document.getElementById("content").addEventListener("click", function (e) {
@@ -723,12 +939,29 @@ select option { background: #13214a; color: var(--text); }
         saveFolders(); render();
         toast("Kategori dihapus.", function () { BUCKETS.push(bk); sortBuckets(BUCKETS); saveFolders(); render(); });
       });
+    } else if (action === "signup") {
+      doAuth("signup", el.closest("form"));
+    } else if (action === "reset-pass") {
+      var em = el.closest("form").querySelector("input[type=email]").value.trim();
+      if (!em) { toast("Isi email dulu."); return; }
+      fb.auth.sendPasswordResetEmail(em).then(function () { toast("Link reset sandi dikirim ke emailmu."); }).catch(function (err) { toast(authMsg(err)); });
+    } else if (action === "signout") {
+      fb.auth.signOut();
+    } else if (action === "clear-fbcfg") {
+      confirmDialog("Ganti konfigurasi?", "Kamu akan keluar dari akun dan perlu menempel konfigurasi Firebase lagi. Data di perangkat ini tidak dihapus.", "Lanjut", function () {
+        try { localStorage.removeItem(FB_CFG_KEY); localStorage.removeItem("tenggat_synced_uid"); } catch (e) {}
+        location.reload();
+      });
+    } else if (action === "export") {
+      exportBackup();
     }
   });
 
   document.getElementById("content").addEventListener("change", function (e) {
     var el = e.target;
-    if (el.matches('[data-action="toggle-task"]')) {
+    if (el.id === "importFile") {
+      importBackup(el);
+    } else if (el.matches('[data-action="toggle-task"]')) {
       var f = folderOf(currentFolder);
       var t = f.tasks.filter(function (x) { return x.id === el.getAttribute("data-id"); })[0];
       t.done = el.checked;
@@ -745,7 +978,11 @@ select option { background: #13214a; color: var(--text); }
 
   document.getElementById("content").addEventListener("submit", function (e) {
     var form = e.target;
-    if (form.matches('[data-action="add-folder"]')) {
+    if (form.matches('[data-action="auth-form"]')) {
+      e.preventDefault(); doAuth("signin", form);
+    } else if (form.matches('[data-action="save-fbcfg"]')) {
+      e.preventDefault(); saveFbCfg(form);
+    } else if (form.matches('[data-action="add-folder"]')) {
       e.preventDefault();
       var name = form.querySelector("input[type=text]").value.trim();
       if (!name) return;
@@ -789,13 +1026,14 @@ select option { background: #13214a; color: var(--text); }
   window.addEventListener("resize", function () { clearTimeout(skyTimer); skyTimer = setTimeout(buildSky, 200); });
   buildSky();
 
-  setInterval(render, 30000);
+  setInterval(tick, 30000);
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) render();
+    if (!document.hidden) tick();
   });
 
   render();
   connectCloud();
+  initFirebase();
 })();
 </script>
 </body>
